@@ -4,7 +4,8 @@ set -euo pipefail
 REPO_URL="${FALCON_REPO_URL:-https://github.com/new22000111-ux/FALCON.git}"
 INSTALL_DIR="${FALCON_HOME:-$HOME/.falcon-agent}"
 
-# Termux support: install launcher into $PREFIX/bin (already on PATH)
+# Termux support: install launcher into $PREFIX/bin and use pure-Python requirements
+# (avoids pydantic-core / maturin / rustup failure on Android aarch64 Python 3.14).
 if [ -n "${TERMUX_VERSION:-}" ] || [ -d "/data/data/com.termux/files/usr/bin" ]; then
   IS_TERMUX=1
   BIN_DIR="${PREFIX:-/data/data/com.termux/files/usr}/bin"
@@ -26,7 +27,7 @@ fi
 
 if [ "$IS_TERMUX" -eq 1 ]; then
   python3 -m pip install --upgrade pip >/dev/null 2>&1 || true
-  python3 -m pip install --quiet -r "$INSTALL_DIR/python_backend/requirements.txt"
+  python3 -m pip install --quiet -r "$INSTALL_DIR/python_backend/requirements-termux.txt"
 else
   if [ ! -d "$INSTALL_DIR/.venv" ]; then
     python3 -m venv "$INSTALL_DIR/.venv"

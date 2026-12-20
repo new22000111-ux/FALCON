@@ -120,15 +120,88 @@ def call_configured_model_with_search_and_scrape(
     scraped_pages: list[dict[str, Any]] = []
 
     if provider == "gemini":
-        from google import genai
+        api_key = os.environ.get("GEMINI_API_KEY", "")
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
 
-        client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
         tools: list[dict[str, Any]] = [{"type": "google_search"}, SCRAPE_URL_TOOL]
         history: list[Any] = [
             {"type": "user_input", "content": [{"type": "text", "text": user_input}]}
         ]
         last_text = ""
 
+        def _execute_scrape_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if name != "scrape_url":
+                return {"ok": False, "error": f"Unknown tool: {name}"}
+            target_url = str(args.get("url", "")).strip()
+            if len(scraped_pages) >= max_scrapes:
+                return {"ok": False, "error": f"Scrape limit reached ({max_scrapes})."}
+            try:
+                snap = crawl_with_rust_or_python(target_url)
+                scraped_pages.append(snap)
+                return {"ok": True, **snap}
+            except Exception as exc:
+                return {"ok": False, "url": target_url, "error": str(exc)}
+
+        try:
+            from google import genai
+        except ImportError:
+            # Pure-Python REST fallback (e.g., Android Termux without pydantic-core)
+            endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
+            with httpx.Client(timeout=120) as client:
+                for _ in range(max_rounds):
+                    res = client.post(
+                        endpoint,
+                        headers={
+                            "x-goog-api-key": api_key,
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "model": model,
+                            "system_instruction": system_instruction,
+                            "input": history,
+                            "tools": tools,
+                            "store": False,
+                        },
+                    )
+                    res.raise_for_status()
+                    data = res.json()
+                    steps = list(data.get("steps") or [])
+                    history.extend(steps)
+
+                    out_text = data.get("output_text")
+                    if not out_text:
+                        chunks = []
+                        for s in steps:
+                            if s.get("type") == "model_output":
+                                for block in s.get("content") or []:
+                                    if block.get("type") == "text":
+                                        chunks.append(block.get("text", ""))
+                        out_text = "".join(chunks)
+                    if out_text and str(out_text).strip():
+                        last_text = str(out_text).strip()
+
+                    calls = [s for s in steps if s.get("type") == "function_call"]
+                    if not calls:
+                        return last_text, scraped_pages
+
+                    tool_results = []
+                    for call in calls:
+                        name = str(call.get("name", ""))
+                        args = call.get("arguments") or {}
+                        payload = _execute_scrape_call(name, args)
+                        tool_results.append(
+                            {
+                                "type": "function_result",
+                                "call_id": call.get("id", ""),
+                                "name": name,
+                                "result": json.dumps(payload, ensure_ascii=False),
+                            }
+                        )
+                    history.extend(tool_results)
+            return last_text, scraped_pages
+
+        client = genai.Client(api_key=api_key)
         for _ in range(max_rounds):
             result = client.interactions.create(
                 model=model,
@@ -146,27 +219,11 @@ def call_configured_model_with_search_and_scrape(
             if not calls:
                 return last_text, scraped_pages
 
-            tool_results: list[dict[str, Any]] = []
+            tool_results = []
             for call in calls:
                 name = getattr(call, "name", "")
                 args = getattr(call, "arguments", {}) or {}
-                if name == "scrape_url":
-                    target_url = str(args.get("url", "")).strip()
-                    if len(scraped_pages) >= max_scrapes:
-                        payload: dict[str, Any] = {
-                            "ok": False,
-                            "error": f"Scrape limit reached ({max_scrapes}).",
-                        }
-                    else:
-                        try:
-                            snap = crawl_with_rust_or_python(target_url)
-                            scraped_pages.append(snap)
-                            payload = {"ok": True, **snap}
-                        except Exception as exc:
-                            payload = {"ok": False, "url": target_url, "error": str(exc)}
-                else:
-                    payload = {"ok": False, "error": f"Unknown tool: {name}"}
-
+                payload = _execute_scrape_call(name, args)
                 tool_results.append(
                     {
                         "type": "function_result",
