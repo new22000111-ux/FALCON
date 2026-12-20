@@ -8,7 +8,7 @@ Self-hosted dual-agent workspace with session memory and isolated execution.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/its-zain-dev/FLACON/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/new22000111-ux/FALCON/main/install.sh | bash
 ```
 
 ## Usage

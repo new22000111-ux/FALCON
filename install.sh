@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${FALCON_REPO_URL:-https://github.com/its-zain-dev/FLACON.git}"
+REPO_URL="${FALCON_REPO_URL:-https://github.com/new22000111-ux/FALCON.git}"
 INSTALL_DIR="${FALCON_HOME:-$HOME/.falcon-agent}"
 
 # Termux support: install launcher into $PREFIX/bin (already on PATH)
