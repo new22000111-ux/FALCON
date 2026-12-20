@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FALCON_HOME="${FALCON_HOME:-$SCRIPT_DIR}"
+PY="$FALCON_HOME/.venv/bin/python"
+if [ ! -x "$PY" ]; then
+  PY="python3"
+fi
+
+CMD="${1:-terminal}"
+shift || true
+
+case "$CMD" in
+  gateway)
+    PORT="${FALCON_PORT:-8080}"
+    HOST="${FALCON_HOST:-0.0.0.0}"
+    cd "$FALCON_HOME"
+    exec "$PY" -m uvicorn python_backend.app:app --host "$HOST" --port "$PORT" "$@"
+    ;;
+  setup|config)
+    cd "$FALCON_HOME"
+    exec "$PY" -m python_backend.cli setup "$@"
+    ;;
+  terminal|""|*)
+    cd "$FALCON_HOME"
+    exec "$PY" -m python_backend.cli terminal "$@"
+    ;;
+esac

@@ -1,0 +1,6 @@
+{
+  "name": "falcon Agent",
+  "description": "نظام وكيل ذكاء اصطناعي ثنائي الطبقات يعتمد على نقاط التأكيد المعزولة (Confirmations)، مجلد عمل workstation، زحف واستخراج الويب، ومصادقة الأجهزة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
