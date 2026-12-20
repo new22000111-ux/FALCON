@@ -27,6 +27,7 @@ case "$CMD" in
     PORT="${FALCON_PORT:-8080}"
     HOST="${FALCON_HOST:-0.0.0.0}"
     cd "$FALCON_HOME"
+    echo "falcon Agent gateway -> http://127.0.0.1:${PORT}"
     exec "$PY" -m uvicorn python_backend.app:app --host "$HOST" --port "$PORT" "$@"
     ;;
   setup|config)

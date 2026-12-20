@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>falcon Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: #0a0a0a;
+      color: #e5e5e5;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .hidden { display: none !important; }
+
+    /* Auth Gate */
+    #auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-grid {
+      width: 100%;
+      max-width: 920px;
+      border: 1px solid #262626;
+      background: #050505;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+    }
+    @media (max-width: 760px) {
+      .auth-grid { grid-template-columns: 1fr; }
+    }
+    .auth-art-wrap {
+      padding: 24px;
+      border-left: 1px solid #202020;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: auto;
+      background: #000000;
+    }
+    .falcon-art {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 7px;
+      line-height: 1.05;
+      color: #f5f5f5;
+      white-space: pre;
+      direction: ltr;
+      text-align: left;
+    }
+    .auth-form-wrap {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+    .auth-title { font-size: 18px; font-weight: 600; color: #fff; direction: ltr; text-align: right; }
+
+    /* App Shell */
+    #app-screen {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      max-width: 820px;
+      margin: 0 auto;
+      border-left: 1px solid #202020;
+      border-right: 1px solid #202020;
+      background: #050505;
+    }
+    .topbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid #202020;
+      background: #0a0a0a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: #737373;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; direction: ltr; }
+    .link-btn {
+      background: transparent;
+      border: none;
+      color: #a3a3a3;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .link-btn:hover, .link-btn.active { color: #ffffff; }
+
+    .overlay {
+      border-bottom: 1px solid #303030;
+      background: #0c0c0c;
+      padding: 12px 14px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .overlay-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #1f1f1f;
+      font-size: 11px;
+      color: #a3a3a3;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .session-item {
+      padding: 8px;
+      border-bottom: 1px solid #181818;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .session-item.active { background: #1a1a1a; color: #fff; }
+    .session-item button.pick {
+      flex: 1;
+      text-align: right;
+      background: transparent;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .empty {
+      margin: auto;
+      font-size: 12px;
+      color: #525252;
+      text-align: center;
+    }
+    .msg {
+      padding: 12px;
+      border: 1px solid #202020;
+      background: #0a0a0a;
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      border-color: #303030;
+      background: #141414;
+      color: #ffffff;
+      margin-right: 36px;
+    }
+    .msg.agent { margin-left: 20px; color: #e5e5e5; }
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #737373;
+      margin-bottom: 6px;
+      direction: ltr;
+    }
+
+    .trace-box {
+      border: 1px solid #242424;
+      background: #070707;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .trace-toggle {
+      width: 100%;
+      text-align: left;
+      direction: ltr;
+      background: transparent;
+      border: none;
+      color: #a3a3a3;
+      padding: 4px 8px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .trace-toggle:hover { color: #fff; }
+    .trace-body {
+      padding: 8px;
+      border-top: 1px solid #1e1e1e;
+      color: #a3a3a3;
+      direction: ltr;
+      text-align: left;
+      font-size: 10px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .sources {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #1e1e1e;
+      direction: ltr;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 10px;
+    }
+    .sources a { color: #a3a3a3; text-decoration: underline; }
+    .sources a:hover { color: #ffffff; }
+
+    .error-bar {
+      padding: 8px 14px;
+      border-top: 1px solid #525252;
+      background: #141414;
+      font-size: 12px;
+      color: #ffffff;
+    }
+    .composer {
+      border-top: 1px solid #202020;
+      background: #0a0a0a;
+      padding: 10px;
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      background: #050505;
+      border: 1px solid #303030;
+      color: #ffffff;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus { border-color: #a3a3a3; }
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid #404040;
+      background: transparent;
+      color: #e5e5e5;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: #ffffff; color: #ffffff; }
+    .btn.primary {
+      background: #ffffff;
+      color: #0a0a0a;
+      border-color: #ffffff;
+      font-weight: 600;
+    }
+    .btn.primary:hover { background: #e5e5e5; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-track { height: 3px; background: #1a1a1a; margin: 6px 0; }
+    .progress-fill { height: 100%; background: #e5e5e5; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: block; font-size: 11px; color: #a3a3a3; margin-bottom: 4px; }
+    .log-line {
+      border: 1px solid #1a1a1a;
+      background: #050505;
+      padding: 5px 8px;
+      font-size: 10px;
+      direction: ltr;
+      text-align: left;
+      color: #d4d4d4;
+      margin-bottom: 4px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Screen -->
+  <div id="auth-screen">
+    <div class="auth-grid">
+      <div class="auth-art-wrap">
+        <pre id="falcon-emblem" class="falcon-art"></pre>
+      </div>
+      <form id="auth-form" class="auth-form-wrap">
+        <div class="auth-title">falcon Agent</div>
+        <div>
+          <label for="auth-password" id="auth-label">كلمة المرور</label>
+          <input id="auth-password" type="password" autocomplete="current-password" required />
+        </div>
+        <div id="auth-error" class="error-bar hidden"></div>
+        <button type="submit" id="auth-submit" class="btn primary">دخول</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Minimal Session Screen -->
+  <div id="app-screen" class="hidden">
+    <div class="topbar">
+      <div class="mono" dir="ltr" id="active-session-id">session</div>
+      <div class="topbar-actions mono">
+        <span id="bg-status" class="hidden" style="color:#d4d4d4;"></span>
+        <button type="button" class="link-btn" id="btn-sessions">/sessions</button>
+        <button type="button" class="link-btn active" id="btn-agent">/agent1</button>
+        <button type="button" class="link-btn" id="btn-settings">settings</button>
+        <button type="button" class="link-btn" id="btn-logout">خروج</button>
+      </div>
+    </div>
+
+    <!-- Inline /sessions Overlay -->
+    <div id="overlay-sessions" class="overlay hidden">
+      <div class="overlay-head">
+        <span class="mono" dir="ltr">/sessions</span>
+        <div class="row">
+          <button type="button" class="btn primary" id="btn-new-session">جلسة جديدة</button>
+          <button type="button" class="btn" id="btn-close-sessions">×</button>
+        </div>
+      </div>
+      <div id="sessions-list"></div>
+    </div>
+
+    <!-- Inline /agent Overlay -->
+    <div id="overlay-agent" class="overlay hidden">
+      <div class="overlay-head">
+        <div class="row mono" dir="ltr">
+          <button type="button" class="btn" id="pick-agent1">agent1</button>
+          <button type="button" class="btn" id="pick-agent2">agent2</button>
+        </div>
+        <button type="button" class="btn" id="btn-close-agent">×</button>
+      </div>
+      <div id="agent2-panel" class="hidden">
+        <div class="row" style="margin-bottom:6px;">
+          <span class="mono" dir="ltr" id="a2-state-text" style="font-size:11px;color:#a3a3a3;">idle</span>
+          <button type="button" class="btn" id="btn-start-a2">تشغيل Agent 2</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="a2-progress" style="width:0%"></div></div>
+        <div id="a2-channel" style="max-height:140px;overflow-y:auto;margin-top:8px;"></div>
+        <div id="a2-report" style="max-height:140px;overflow-y:auto;margin-top:8px;font-size:11px;white-space:pre-wrap;color:#d4d4d4;"></div>
+      </div>
+    </div>
+
+    <!-- Inline Settings Overlay -->
+    <div id="overlay-settings" class="overlay hidden">
+      <div class="overlay-head">
+        <span class="mono" dir="ltr">config</span>
+        <button type="button" class="btn" id="btn-close-settings">×</button>
+      </div>
+      <form id="settings-form" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="field-grid">
+          <div>
+            <label for="cfg-provider">المزود</label>
+            <select id="cfg-provider">
+              <option value="gemini">gemini</option>
+              <option value="ollama">ollama</option>
+              <option value="openai_compatible">openai_compatible</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-model">النموذج</label>
+            <input id="cfg-model" type="text" dir="ltr" />
+          </div>
+          <div>
+            <label for="cfg-depth">عمق الزحف</label>
+            <input id="cfg-depth" type="number" min="1" max="5" />
+          </div>
+          <div>
+            <label for="cfg-pages">أقصى صفحات</label>
+            <input id="cfg-pages" type="number" min="1" max="15" />
+          </div>
+        </div>
+        <button type="submit" class="btn primary" style="align-self:flex-start;">حفظ</button>
+      </form>
+    </div>
+
+    <div class="messages" id="messages"></div>
+    <div id="error-bar" class="error-bar hidden"></div>
+    <form class="composer" id="chat-form">
+      <input type="text" id="chat-input" placeholder="تحدث مع Agent 1 أو /session أو /agent..." autocomplete="off" />
+      <button type="submit" class="btn primary" id="chat-send">إرسال</button>
+    </form>
+  </div>
+
+  <script>
+    const FALCON_ART = `⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣤⡤⡴⢶⣤⣤⣄⡀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡤⠖⠋⠁⠀⠁⠐⠢⠭⣬⣉⠹⠳⣦⡀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣤⡴⢖⠲⠛⠙⠁⠀⠀⢠⠀⣤⠀⢠⡤⡆⠒⠈⣥⠀⣿⣿⡆⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣤⣴⠾⢿⢼⣑⡈⠃⢡⡄⡡⠀⠀⠀⠁⢺⣿⣷⣤⠓⠈⠀⠚⢹⣾⣿⣽⣿⣆⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⣖⣿⣿⠿⣟⣻⡝⢿⡻⠸⠱⠩⠛⢦⡕⡀⠀⠰⣿⣾⣿⣿⡿⠀⠀⠀⢐⣽⠿⠿⣿⠋⠛⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡴⠟⣿⣩⣸⣷⣶⢚⠮⠟⠋⢡⣾⣷⣴⣶⣄⡀⠋⣾⣆⣙⣿⣿⣿⡃⠀⢀⣴⣿⣿⠟⠀⠀⠀⠄⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣯⣶⡿⠟⡟⣯⡽⠃⠙⢩⣐⠄⡳⢄⣓⢿⣿⣟⢿⣿⢷⡹⣿⣿⣿⣿⣿⣷⣶⣿⣿⠋⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡶⣻⠿⠛⡁⣻⣏⣆⣶⣜⡶⣧⢽⢢⣎⣼⣳⣧⡼⡤⢏⠡⢀⠊⣷⣿⣿⣿⣿⣿⣿⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⡾⢝⡡⣛⢥⠎⡩⠣⣼⢤⠟⡶⢳⢾⠮⡟⢻⡏⣾⠉⡞⠑⠀⠐⠀⢠⢧⣿⣿⣿⣿⣿⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣾⡭⢂⡞⢛⣵⢞⡉⠧⣞⢡⡞⡭⢓⡾⢊⢒⡍⡅⠩⠀⡆⠁⠠⠀⠀⠤⣣⢺⣿⣿⣿⣿⣿⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡴⢛⣫⡥⠂⣟⡴⠛⡡⢌⡱⢫⠜⣉⠓⡣⢜⠧⠜⢺⠁⢇⡱⠄⡉⠁⡀⠀⢀⢲⠾⣽⢿⣿⣿⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰⡯⢖⣋⡵⠞⡃⡸⢶⣫⣔⡊⠖⡡⠖⡡⢋⠕⢉⠞⡁⢊⠓⠀⠀⣩⠤⢞⠱⣌⣿⣻⣯⣿⢻⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⠤⠒⣩⡜⡛⠛⠉⢉⡙⠛⠦⣂⣀⣁⠉⠉⢋⡛⠺⠷⠮⠥⠀⠀⣀⡠⠖⢉⢰⡘⢦⡟⢯⡟⣾⣻⠝⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⢀⠠⠴⠚⠛⣩⡴⠫⡎⢀⠩⢽⣿⣿⣿⡖⠂⠀⡙⠒⠊⠉⠁⠀⠀⠀⠀⠀⣀⡈⢤⣀⡳⣮⣿⡭⢋⠌⣰⡧⠚⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⢀⠠⠐⠈⠀⢀⣠⡴⠋⠚⠀⣠⠴⠶⠿⢛⡻⠿⠓⠋⠁⣀⣭⣄⣠⣤⠀⠠⣆⡈⢿⡆⠙⠷⣮⣙⣿⠒⠋⠀⢒⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠐⠁⠀⢀⡠⠔⠋⠈⠀⠀⠀⠀⠀⣀⢠⡀⠄⢀⣴⣾⡿⠿⠟⠋⠾⡯⠥⠄⣴⣿⣷⣶⣿⢿⣿⡿⣿⠏⠀⠠⣴⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⢠⠆⠉⠒⠈⠀⠀⢀⣴⢈⢝⣤⢁⡠⢚⠵⢿⣮⠥⠂⠊⠁⠀⠀⠀⠀⠀⣿⣻⣿⣮⣿⣿⢿⡿⠃⠰⠿⢟⡁⠀⠀⠀⠀⠀⠀⠀⣀⣀⢀⣠⣤⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⢀⣴⢙⣿⣵⢞⠵⠋⠐⡋⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⣻⣿⣿⣾⡿⣋⠐⠷⠶⠂⠑⠻⣷⣦⣄⠀⣠⣴⣾⣿⣿⢿⣋⣉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⢀⣔⡉⢿⠕⡩⠞⣁⣔⡵⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⠿⠋⠟⠉⠀⢽⣦⡀⠀⠠⡶⠞⠛⠻⢿⣝⢯⡉⠿⠻⢛⡉⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⣀⠔⡡⠋⠐⠁⠊⢤⢴⠔⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣤⣤⣿⣿⣦⣤⣾⣿⣿⣿⡆⠿⡇⣿⠀⠑⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⢀⣼⢕⠀⠀⠀⢀⣔⡠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⠀⠀⠀⣈⣥⣄⠈⣿⠛⢷⣍⠻⠏⠛⣁⠐⠡⠿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠫⠓⠿⠢⠆⠾⠊⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠠⠾⣿⣶⣶⣿⣛⣿⣿⡇⠸⠇⠈⣿⡀⠐⠀⠀⠐⠂⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣌⣴⣿⣿⣿⣿⣭⠟⡋⠁⠀⠁⠀⢿⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⢴⣿⣻⣿⣿⣾⠿⠋⠁⠀⠐⠋⠁⠀⠀⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠰⠾⠿⠻⠿⠛⠓⠈⠋⠀⠀⠐⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀`;
+
+    document.getElementById('falcon-emblem').textContent = FALCON_ART;
+
+    let token = null;
+    let setupRequired = false;
+    let sessions = [];
+    let activeSession = null;
+    let activeAgent = 'agent1';
+    let pollTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({}, opts.headers || {});
+      if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    function showError(msg) {
+      const bar = $('error-bar');
+      if (!msg) { bar.classList.add('hidden'); bar.textContent = ''; return; }
+      bar.textContent = msg;
+      bar.classList.remove('hidden');
+    }
+
+    function setOverlay(name) {
+      $('overlay-sessions').classList.toggle('hidden', name !== 'sessions');
+      $('overlay-agent').classList.toggle('hidden', name !== 'agent');
+      $('overlay-settings').classList.toggle('hidden', name !== 'settings');
+    }
+
+    async function checkAuth() {
+      const status = await api('/api/auth/status');
+      setupRequired = Boolean(status.setupRequired);
+      $('auth-label').textContent = setupRequired ? 'إنشاء كلمة مرور الدخول' : 'كلمة المرور';
+      $('auth-submit').textContent = setupRequired ? 'حفظ والدخول' : 'دخول';
+      if (status.authenticated) {
+        $('auth-screen').classList.add('hidden');
+        $('app-screen').classList.remove('hidden');
+        await loadAll();
+      } else {
+        $('auth-screen').classList.remove('hidden');
+        $('app-screen').classList.add('hidden');
+      }
+    }
+
+    async function loadAll() {
+      const [sesData, cfgData] = await Promise.all([
+        api('/api/sessions'),
+        api('/api/config'),
+      ]);
+      sessions = sesData.sessions || [];
+      if (!activeSession && sessions.length > 0) activeSession = sessions[0];
+      else if (activeSession) {
+        activeSession = sessions.find((s) => s.id === activeSession.id) || sessions[0] || null;
+      }
+      if (!activeSession) {
+        const created = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ title: 'New Session' }) });
+        activeSession = created.session;
+        sessions = [activeSession];
+      }
+      $('cfg-provider').value = cfgData.provider || 'gemini';
+      $('cfg-model').value = cfgData.model || 'gemini-helium';
+      $('cfg-depth').value = cfgData.maxCrawlDepth || 2;
+      $('cfg-pages').value = cfgData.maxPagesPerRun || 6;
+      render();
+      managePolling();
+    }
+
+    function renderTraceBox(label, items) {
+      if (!items || !items.length) return null;
+      const box = document.createElement('div');
+      box.className = 'trace-box';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trace-toggle mono';
+      btn.textContent = '▸ ' + label + ' (' + items.length + ')';
+      const body = document.createElement('div');
+      body.className = 'trace-body mono hidden';
+      body.textContent = items.join('\n---\n');
+      btn.onclick = () => {
+        const isHidden = body.classList.toggle('hidden');
+        btn.textContent = (isHidden ? '▸ ' : '▾ ') + label + ' (' + items.length + ')';
+      };
+      box.appendChild(btn);
+      box.appendChild(body);
+      return box;
+    }
+
+    function render() {
+      $('active-session-id').textContent = activeSession ? activeSession.id : 'session';
+      $('btn-agent').textContent = '/' + activeAgent;
+      $('pick-agent1').classList.toggle('primary', activeAgent === 'agent1');
+      $('pick-agent2').classList.toggle('primary', activeAgent === 'agent2');
+      $('agent2-panel').classList.toggle('hidden', activeAgent !== 'agent2');
+      $('chat-input').placeholder = activeAgent === 'agent2'
+        ? 'ملاحظة لـ Agent 2 أو /agent 1...'
+        : 'تحدث مع Agent 1 أو /session أو /agent...';
+
+      // Sessions list
+      const sList = $('sessions-list');
+      sList.innerHTML = '';
+      sessions.forEach((s) => {
+        const row = document.createElement('div');
+        row.className = 'session-item' + (activeSession && s.id === activeSession.id ? ' active' : '');
+        const pick = document.createElement('button');
+        pick.type = 'button';
+        pick.className = 'pick';
+        pick.textContent = (s.title || s.id) + '  (' + (s.messages || []).length + ')';
+        pick.onclick = () => { activeSession = s; setOverlay(null); render(); };
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn';
+        del.textContent = '×';
+        del.onclick = async () => {
+          await api('/api/sessions/' + encodeURIComponent(s.id), { method: 'DELETE' });
+          if (activeSession && activeSession.id === s.id) activeSession = null;
+          await loadAll();
+        };
+        row.appendChild(pick);
+        row.appendChild(del);
+        sList.appendChild(row);
+      });
+
+      // Messages
+      const mWrap = $('messages');
+      mWrap.innerHTML = '';
+      const msgs = (activeSession && activeSession.messages) || [];
+      if (!msgs.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'اكتب رسالة لـ Agent 1 أو /session أو /agent';
+        mWrap.appendChild(empty);
+      } else {
+        msgs.forEach((m) => {
+          const card = document.createElement('div');
+          card.className = 'msg ' + (m.sender === 'user' ? 'user' : 'agent');
+          const meta = document.createElement('div');
+          meta.className = 'msg-meta mono';
+          meta.textContent = m.sender + (m.isFollowUp ? ' · verified' : '');
+          card.appendChild(meta);
+
+          if (m.sender !== 'user') {
+            const toolsBox = renderTraceBox('tools', (m.tools || []).map((t) =>
+              t.name + ' [' + t.status + ']' + (t.output ? '\n' + t.output : '')
+            ));
+            if (toolsBox) card.appendChild(toolsBox);
+          }
+
+          const body = document.createElement('div');
+          body.textContent = m.text || '';
+          card.appendChild(body);
+
+          if (m.sources && m.sources.length) {
+            const srcWrap = document.createElement('div');
+            srcWrap.className = 'sources mono';
+            m.sources.forEach((src) => {
+              const a = document.createElement('a');
+              a.href = src.url;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = src.title || src.url;
+              srcWrap.appendChild(a);
+            });
+            card.appendChild(srcWrap);
+          }
+          mWrap.appendChild(card);
+        });
+      }
+      mWrap.scrollTop = mWrap.scrollHeight;
+
+      // Agent 2 panel
+      const a2 = (activeSession && activeSession.agent2) || {};
+      const bg = $('bg-status');
+      if (a2.status === 'running' || a2.followUpStatus === 'running') {
+        bg.classList.remove('hidden');
+        bg.textContent = a2.followUpStatus === 'running' ? 'agent1 verifying...' : 'agent2 ' + (a2.progress || 0) + '%';
+      } else {
+        bg.classList.add('hidden');
+      }
+      $('a2-state-text').textContent = (a2.status || 'idle') + ' · ' + (a2.step || '') + ' · ' + (a2.progress || 0) + '%';
+      $('a2-progress').style.width = (a2.progress || 0) + '%';
+      const ch = $('a2-channel');
+      ch.innerHTML = '';
+      ((activeSession && activeSession.agentChannel) || []).forEach((line) => {
+        const div = document.createElement('div');
+        div.className = 'log-line mono';
+        div.textContent = line.sender + ': ' + line.text;
+        ch.appendChild(div);
+      });
+      $('a2-report').textContent = a2.latestReport || '';
+    }
+
+    function managePolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const a2 = activeSession && activeSession.agent2;
+      if (a2 && (a2.status === 'running' || a2.followUpStatus === 'running')) {
+        pollTimer = setInterval(async () => {
+          try {
+            const res = await api('/api/sessions/' + encodeURIComponent(activeSession.id));
+            activeSession = res.session;
+            render();
+            if (activeSession.agent2.status !== 'running' && activeSession.agent2.followUpStatus !== 'running') {
+              clearInterval(pollTimer);
+              pollTimer = null;
+            }
+          } catch (_) {}
+        }, 1500);
+      }
+    }
+
+    $('auth-form').onsubmit = async (e) => {
+      e.preventDefault();
+      $('auth-error').classList.add('hidden');
+      try {
+        const pw = $('auth-password').value;
+        const endpoint = setupRequired ? '/api/auth/setup' : '/api/auth/login';
+        const data = await api(endpoint, { method: 'POST', body: JSON.stringify({ password: pw, device_label: 'Browser' }) });
+        token = data.token;
+        $('auth-password').value = '';
+        await checkAuth();
+      } catch (err) {
+        $('auth-error').textContent = err.message;
+        $('auth-error').classList.remove('hidden');
+      }
+    };
+
+    $('btn-logout').onclick = async () => {
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {}
+      token = null;
+      await checkAuth();
+    };
+    $('btn-sessions').onclick = () => setOverlay($('overlay-sessions').classList.contains('hidden') ? 'sessions' : null);
+    $('btn-agent').onclick = () => setOverlay($('overlay-agent').classList.contains('hidden') ? 'agent' : null);
+    $('btn-settings').onclick = () => setOverlay($('overlay-settings').classList.contains('hidden') ? 'settings' : null);
+    $('btn-close-sessions').onclick = () => setOverlay(null);
+    $('btn-close-agent').onclick = () => setOverlay(null);
+    $('btn-close-settings').onclick = () => setOverlay(null);
+    $('pick-agent1').onclick = () => { activeAgent = 'agent1'; setOverlay(null); render(); };
+    $('pick-agent2').onclick = () => { activeAgent = 'agent2'; render(); };
+
+    $('btn-new-session').onclick = async () => {
+      const res = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ title: 'New Session' }) });
+      activeSession = res.session;
+      activeAgent = 'agent1';
+      setOverlay(null);
+      await loadAll();
+    };
+
+    $('btn-start-a2').onclick = async () => {
+      showError('');
+      try {
+        const res = await api('/api/sessions/' + encodeURIComponent(activeSession.id) + '/agent2/start', { method: 'POST', body: JSON.stringify({}) });
+        activeSession = res.session;
+        render();
+        managePolling();
+      } catch (err) { showError(err.message); }
+    };
+
+    $('settings-form').onsubmit = async (e) => {
+      e.preventDefault();
+      showError('');
+      try {
+        await api('/api/config', {
+          method: 'PUT',
+          body: JSON.stringify({
+            provider: $('cfg-provider').value,
+            model: $('cfg-model').value.trim(),
+            maxCrawlDepth: Number($('cfg-depth').value),
+            maxPagesPerRun: Number($('cfg-pages').value),
+          }),
+        });
+        setOverlay(null);
+      } catch (err) { showError(err.message); }
+    };
+
+    $('chat-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = $('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      showError('');
+
+      // Slash commands: /session, /sessions, /agent
+      const low = text.toLowerCase();
+      if (low === '/session' || low === '/sessions') {
+        setOverlay('sessions'); return;
+      }
+      if (low.startsWith('/session new') || low.startsWith('/sessions new')) {
+        await $('btn-new-session').onclick(); return;
+      }
+      if (low === '/agent') { setOverlay('agent'); return; }
+      if (low === '/agent 1' || low === '/agent agent1') { activeAgent = 'agent1'; setOverlay(null); render(); return; }
+      if (low === '/agent 2' || low === '/agent agent2') { activeAgent = 'agent2'; setOverlay('agent'); render(); return; }
+
+      if (activeAgent === 'agent2') {
+        try {
+          const res = await api('/api/sessions/' + encodeURIComponent(activeSession.id) + '/agent2/message', {
+            method: 'POST', body: JSON.stringify({ text })
+          });
+          activeSession = res.session;
+          render();
+        } catch (err) { showError(err.message); }
+        return;
+      }
+
+      $('chat-send').disabled = true;
+      activeSession.messages.push({ sender: 'user', text });
+      render();
+      try {
+        const res = await api('/api/sessions/' + encodeURIComponent(activeSession.id) + '/message', {
+          method: 'POST', body: JSON.stringify({ text })
+        });
+        activeSession = res.session;
+        render();
+        managePolling();
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        $('chat-send').disabled = false;
+      }
+    };
+
+    checkAuth().catch((err) => showError(err.message));
+  </script>
+</body>
+</html>
