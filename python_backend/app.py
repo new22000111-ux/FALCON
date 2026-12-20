@@ -23,7 +23,7 @@ from typing import Any
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
 from .agents import (
@@ -32,9 +32,11 @@ from .agents import (
     call_configured_model_with_search_and_scrape,
     crawl_with_rust_or_python,
     ensure_workstation,
+    normalize_thinking_level,
     run_agent_1_architect,
     run_agent_2_isolated_executor,
     safe_workstation_path,
+    stream_configured_model_with_search_and_scrape,
 )
 
 try:
@@ -244,6 +246,12 @@ async def update_config(request: Request) -> JSONResponse:
     if not verify_token(request):
         return unauthorized()
     new_config = await request.json()
+    if "thinkingLevel" in new_config:
+        lvl = normalize_thinking_level(str(new_config.get("thinkingLevel") or ""))
+        if lvl:
+            new_config["thinkingLevel"] = lvl
+        else:
+            new_config.pop("thinkingLevel", None)
     merged = {**load_config(), **new_config}
     CONFIG_PATH.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
     return JSONResponse(merged)
@@ -337,6 +345,65 @@ async def sessions_message(request: Request) -> JSONResponse:
         return JSONResponse({"session": rec})
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
+
+
+async def sessions_message_stream(request: Request):
+    if not verify_token(request):
+        return unauthorized()
+    sid = request.path_params["id"]
+    rec = _load_session(sid)
+    if not rec:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+    body = await request.json()
+    text = str(body.get("text", "")).strip()
+    if not text:
+        return JSONResponse({"error": "Empty message"}, status_code=400)
+
+    rec["messages"].append({"id": f"u-{secrets.token_hex(3)}", "sender": "user", "text": text, "createdAt": _now()})
+    if len(rec["messages"]) == 1 and rec.get("title") == "New Session":
+        rec["title"] = text[:42]
+    _save_session(rec)
+
+    cfg = load_config()
+    sys_prompt = (
+        "أنت Agent 1 داخل falcon Agent في جلسة محادثة مستمرة. "
+        "لديك البحث الحي والسكرابينغ. ممنوع تخمين أو اختراع الروابط. "
+        "كن مباشراً ومختصراً بالعربية."
+    )
+    payload = json.dumps(
+        {
+            "history": rec["messages"][-12:],
+            "agent2_state": rec.get("agent2"),
+            "agent_channel": rec.get("agentChannel", [])[-6:],
+        },
+        ensure_ascii=False,
+    )
+
+    def event_gen():
+        for evt in stream_configured_model_with_search_and_scrape(cfg, sys_prompt, payload):
+            if evt.get("type") == "done":
+                fresh = _load_session(sid) or rec
+                msg = {
+                    "id": f"a1-{secrets.token_hex(3)}",
+                    "sender": "agent1",
+                    "text": evt.get("text", ""),
+                    "thoughts": evt.get("thoughts", []),
+                    "tools": evt.get("tools", []),
+                    "sources": evt.get("sources", []),
+                    "createdAt": _now(),
+                }
+                fresh["messages"].append(msg)
+                _save_session(fresh)
+                done_evt = {"type": "done", "session": fresh, "message": msg}
+                yield f"data: {json.dumps(done_evt, ensure_ascii=False)}\n\n"
+            else:
+                yield f"data: {json.dumps(evt, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 def _run_agent2_thread(sid: str, conf_file: str, seed_urls: list[str], cfg: dict[str, Any]) -> None:
@@ -521,6 +588,7 @@ routes = [
     Route("/api/sessions/{id}", sessions_get, methods=["GET"]),
     Route("/api/sessions/{id}", sessions_delete, methods=["DELETE"]),
     Route("/api/sessions/{id}/message", sessions_message, methods=["POST"]),
+    Route("/api/sessions/{id}/message/stream", sessions_message_stream, methods=["POST"]),
     Route("/api/sessions/{id}/agent2/start", sessions_agent2_start, methods=["POST"]),
     Route("/api/sessions/{id}/agent2/message", sessions_agent2_message, methods=["POST"]),
     Route("/api/workstation", list_workstation, methods=["GET"]),

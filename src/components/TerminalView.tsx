@@ -3,10 +3,13 @@ import { api } from '../api/client';
 import { FALCON_COMPACT_BANNER } from '../shared/ascii';
 import {
   isAgentCommand,
+  isEffortCommand,
   isSessionCommand,
+  normalizeThinkingLevel,
   parseTerminalCommand,
   TERMINAL_HELP_TEXT,
   TERMINAL_KNOWN_COMMANDS,
+  THINKING_LEVELS,
 } from '../lib/terminal-parser';
 import type {
   AgentConfig,
@@ -17,6 +20,7 @@ import type {
   ToolTraceEntry,
 } from '../shared/types';
 import { GroupedTrace } from './GroupedTrace';
+import { MarkdownContent } from './MarkdownContent';
 
 interface TerminalViewProps {
   config: AgentConfig;
@@ -67,6 +71,7 @@ export function TerminalView({
   const [busy, setBusy] = useState(false);
   const [wizard, setWizard] = useState<SetupWizardState>(null);
   const [agentMenuOpen, setAgentMenuOpen] = useState(false);
+  const [effortMenuOpen, setEffortMenuOpen] = useState(false);
   const [activeAgent, setActiveAgent] = useState<'agent1' | 'agent2'>('agent1');
   const [watchingAgent2, setWatchingAgent2] = useState(false);
   const seenFollowUpIds = useRef<Set<string>>(new Set());
@@ -323,6 +328,30 @@ export function TerminalView({
       return;
     }
 
+    if (effortMenuOpen) {
+      setEffortMenuOpen(false);
+      if (trimmed.toLowerCase() === 'q' || trimmed.toLowerCase() === 'cancel') {
+        push('output', 'cancelled');
+        return;
+      }
+      const chosen = normalizeThinkingLevel(trimmed);
+      if (!chosen) {
+        push('error', 'usage: minimal | low | medium | high');
+        return;
+      }
+      setBusy(true);
+      try {
+        await api.saveConfig({ thinkingLevel: chosen });
+        push('output', `effort: ${chosen}`);
+        await onDataChanged();
+      } catch (err) {
+        push('error', err instanceof Error ? err.message : 'failed');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     if (agentMenuOpen) {
       setAgentMenuOpen(false);
       if (trimmed === '1' || trimmed.toLowerCase() === 'agent1') {
@@ -362,6 +391,38 @@ export function TerminalView({
         return;
       }
       startSetupWizard();
+      return;
+    }
+
+    if (isEffortCommand(parsed.name)) {
+      const arg = parsed.args[0];
+      if (!arg) {
+        setEffortMenuOpen(true);
+        push(
+          'output',
+          [
+            `current effort: ${config.thinkingLevel}`,
+            ...THINKING_LEVELS.map((lvl, idx) => `${idx + 1}) ${lvl}`),
+            'select effort (1-4 or name):',
+          ].join('\n')
+        );
+        return;
+      }
+      const chosen = normalizeThinkingLevel(arg);
+      if (!chosen) {
+        push('error', 'usage: /effort [minimal|low|medium|high]');
+        return;
+      }
+      setBusy(true);
+      try {
+        await api.saveConfig({ thinkingLevel: chosen });
+        push('output', `effort: ${chosen}`);
+        await onDataChanged();
+      } catch (err) {
+        push('error', err instanceof Error ? err.message : 'failed');
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
@@ -684,7 +745,19 @@ export function TerminalView({
       <div className="px-4 py-2 border-b border-[#202020] bg-[#0a0a0a] flex items-center justify-between text-[11px] text-[#737373]">
         <span>{activeSessionId || 'session'}</span>
         <span className="flex items-center gap-3">
-          {watchingAgent2 && <span className="text-[#d4d4d4]">agent2 running</span>}
+          {watchingAgent2 && (
+            <span className="text-[#d4d4d4] inline-flex items-center gap-1.5">
+              <span>agent2 running</span>
+              <span className="anim-think-dot" aria-hidden="true" />
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void executeCommand('/effort')}
+            className="text-[#a3a3a3] hover:text-white cursor-pointer"
+          >
+            effort:{config.thinkingLevel}
+          </button>
           <span className="text-white">{activeAgent}</span>
           <span>{config.model}</span>
         </span>
@@ -723,11 +796,17 @@ export function TerminalView({
             return (
               <div
                 key={entry.id}
-                className="border border-[#1f1f1f] bg-[#070707] p-2.5 space-y-1.5"
+                className="border border-[#1f1f1f] bg-[#070707] p-3 space-y-2 anim-msg"
               >
-                <div className="text-[10px] text-[#737373]">
-                  {entry.sender || 'agent1'}
-                  {entry.streaming ? ' ...' : ''}
+                <div className="text-[10px] text-[#737373] flex items-center gap-2">
+                  <span className="text-[#d4d4d4]">{entry.sender || 'agent1'}</span>
+                  {entry.streaming && (
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="anim-think-dot" />
+                      <span className="anim-think-dot" />
+                      <span className="anim-think-dot" />
+                    </span>
+                  )}
                 </div>
                 <GroupedTrace
                   thoughts={entry.thoughts}
@@ -736,8 +815,19 @@ export function TerminalView({
                   streaming={entry.streaming}
                   mono
                 />
-                <div className="text-[#e5e5e5] whitespace-pre-wrap break-words leading-relaxed">
-                  {entry.text || (entry.streaming ? '...' : '')}
+                <div className="text-[#e5e5e5] break-words leading-relaxed">
+                  {entry.text ? (
+                    <div dir="auto">
+                      <MarkdownContent text={entry.text} mono />
+                      {entry.streaming && <span className="anim-cursor" aria-hidden="true" />}
+                    </div>
+                  ) : entry.streaming ? (
+                    <span className="inline-flex items-center gap-1 py-0.5" aria-hidden="true">
+                      <span className="anim-think-dot" />
+                      <span className="anim-think-dot" />
+                      <span className="anim-think-dot" />
+                    </span>
+                  ) : null}
                 </div>
                 {entry.sources && entry.sources.length > 0 && (
                   <div className="pt-1.5 border-t border-[#191919] flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
@@ -774,7 +864,13 @@ export function TerminalView({
         className="border-t border-[#202020] bg-[#050505] px-4 py-2.5 flex items-center gap-2"
       >
         <span className="text-white shrink-0 select-none">
-          {wizard ? 'setup>' : agentMenuOpen ? 'agent>' : `falcon[${activeAgent}]>`}
+          {wizard
+            ? 'setup>'
+            : effortMenuOpen
+            ? 'effort>'
+            : agentMenuOpen
+            ? 'agent>'
+            : `falcon[${activeAgent}]>`}
         </span>
         <input
           ref={inputRef}
@@ -786,7 +882,7 @@ export function TerminalView({
           autoComplete="off"
           spellCheck={false}
           aria-label="terminal input"
-          placeholder={wizard ? '' : '/session  /agent  help'}
+          placeholder={wizard || effortMenuOpen ? '' : '/session  /agent  /effort  help'}
           className="flex-1 bg-transparent text-white placeholder-[#404040] focus:outline-none text-xs font-mono"
         />
         <button

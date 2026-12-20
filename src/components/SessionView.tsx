@@ -8,6 +8,7 @@ import type {
   WebSource,
 } from '../shared/types';
 import { GroupedTrace } from './GroupedTrace';
+import { MarkdownContent } from './MarkdownContent';
 
 interface SessionViewProps {
   sessions: SessionRecord[];
@@ -346,7 +347,7 @@ export function SessionView({
 
       {/* Inline /sessions overlay */}
       {overlay === 'sessions' && (
-        <div className="border-b border-[#303030] bg-[#0c0c0c] p-3 space-y-2 max-h-64 overflow-y-auto">
+        <div className="border-b border-[#303030] bg-[#0c0c0c] p-3 space-y-2 max-h-64 overflow-y-auto anim-panel">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#1f1f1f]">
             <span className="text-xs font-mono text-[#a3a3a3]" dir="ltr">
               /sessions ({sessions.length})
@@ -410,7 +411,7 @@ export function SessionView({
 
       {/* Inline /agent selector & Agent 2 inspector */}
       {overlay === 'agent' && (
-        <div className="border-b border-[#303030] bg-[#0c0c0c] p-3 space-y-3 max-h-80 overflow-y-auto">
+        <div className="border-b border-[#303030] bg-[#0c0c0c] p-3 space-y-3 max-h-80 overflow-y-auto anim-panel">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#1f1f1f]">
             <div className="flex items-center gap-2 text-xs font-mono" dir="ltr">
               <button
@@ -464,7 +465,7 @@ export function SessionView({
                 </button>
               </div>
               <div className="h-1 w-full bg-[#1a1a1a]">
-                <div className="h-full bg-[#e5e5e5]" style={{ width: `${a2?.progress ?? 0}%` }} />
+                <div className="h-full bg-[#e5e5e5] anim-progress" style={{ width: `${a2?.progress ?? 0}%` }} />
               </div>
 
               <div className="flex border border-[#202020] text-[11px]">
@@ -531,9 +532,11 @@ export function SessionView({
                 )}
 
                 {agent2Tab === 'report' && (
-                  <pre className="text-[11px] text-[#d4d4d4] whitespace-pre-wrap font-sans leading-relaxed">
-                    {a2?.latestReport || '—'}
-                  </pre>
+                  a2?.latestReport ? (
+                    <MarkdownContent text={a2.latestReport} className="text-[11px] text-[#d4d4d4]" />
+                  ) : (
+                    <div className="text-[11px] text-[#525252]">—</div>
+                  )
                 )}
               </div>
 
@@ -569,9 +572,9 @@ export function SessionView({
           activeSession.messages.map((m) => (
             <div
               key={m.id}
-              className={`p-3.5 text-sm leading-relaxed whitespace-pre-wrap border ${
+              className={`p-3.5 text-sm leading-relaxed border anim-msg ${
                 m.sender === 'user'
-                  ? 'border-[#303030] bg-[#141414] text-white mr-10'
+                  ? 'border-[#303030] bg-[#141414] text-white mr-10 whitespace-pre-wrap'
                   : 'border-[#202020] bg-[#0a0a0a] text-[#e5e5e5] ml-6'
               }`}
             >
@@ -584,7 +587,11 @@ export function SessionView({
                 <GroupedTrace thoughts={m.thoughts} tools={m.tools} />
               )}
 
-              <div>{m.text}</div>
+              {m.sender === 'user' ? (
+                <div>{m.text}</div>
+              ) : (
+                <MarkdownContent text={m.text} />
+              )}
 
               {m.sources && m.sources.length > 0 && (
                 <div
@@ -610,9 +617,14 @@ export function SessionView({
 
         {/* Live streaming Agent 1 bubble */}
         {live && (
-          <div className="border border-[#303030] bg-[#0a0a0a] p-3.5 text-sm leading-relaxed text-[#e5e5e5] ml-6 whitespace-pre-wrap">
-            <div className="text-[10px] font-mono text-[#737373] mb-1.5" dir="ltr">
-              agent1 ...
+          <div className="border border-[#303030] bg-[#0a0a0a] p-3.5 text-sm leading-relaxed text-[#e5e5e5] ml-6 anim-msg">
+            <div className="text-[10px] font-mono text-[#737373] mb-1.5 flex items-center gap-2" dir="ltr">
+              <span>agent1</span>
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span className="anim-think-dot" />
+                <span className="anim-think-dot" />
+                <span className="anim-think-dot" />
+              </span>
             </div>
             <GroupedTrace
               thoughts={live.thoughts}
@@ -621,9 +633,16 @@ export function SessionView({
               streaming
             />
             {live.text ? (
-              <div>{live.text}</div>
+              <div>
+                <MarkdownContent text={live.text} />
+                <span className="anim-cursor" aria-hidden="true" />
+              </div>
             ) : (
-              <div className="text-xs font-mono text-[#525252]">...</div>
+              <div className="flex items-center gap-1.5 py-1 text-xs font-mono text-[#737373]" dir="ltr">
+                <span className="anim-think-dot" />
+                <span className="anim-think-dot" />
+                <span className="anim-think-dot" />
+              </div>
             )}
             {live.status && (
               <div dir="ltr" className="mt-2 text-[10px] font-mono text-[#a3a3a3]">

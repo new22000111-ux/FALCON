@@ -208,7 +208,7 @@ export default function App() {
         {mobileMenuOpen && (
           <nav
             aria-label="تنقل الجوال"
-            className="lg:hidden border-b border-[#242424] bg-[#080808] p-2.5 space-y-1"
+            className="lg:hidden border-b border-[#242424] bg-[#080808] p-2.5 space-y-1 anim-panel"
           >
             {NAV_ITEMS.map((item) => (
               <button
@@ -239,60 +239,62 @@ export default function App() {
 
         <main className="flex-1 p-4 lg:p-6 w-full">
           {loadError && (
-            <div role="alert" className="mb-4 px-3 py-2 border border-[#737373] bg-[#141414] text-xs text-white">
+            <div role="alert" className="mb-4 px-3 py-2 border border-[#737373] bg-[#141414] text-xs text-white anim-panel">
               {loadError}
             </div>
           )}
 
-          {activeTab === 'session' && (
-            <SessionView
-              sessions={sessions}
-              activeSessionId={activeSessionId}
-              confirmations={confirmations}
-              onSelectSession={setActiveSessionId}
-              onRefreshSessions={refreshSessions}
-            />
-          )}
+          <div key={activeTab} className="anim-view">
+            {activeTab === 'session' && (
+              <SessionView
+                sessions={sessions}
+                activeSessionId={activeSessionId}
+                confirmations={confirmations}
+                onSelectSession={setActiveSessionId}
+                onRefreshSessions={refreshSessions}
+              />
+            )}
 
-          {activeTab === 'confirmations' && (
-            <ConfirmationsView
-              confirmations={confirmations}
-              onRefresh={refreshAllData}
-              onExecuted={() => setActiveTab('session')}
-            />
-          )}
+            {activeTab === 'confirmations' && (
+              <ConfirmationsView
+                confirmations={confirmations}
+                onRefresh={refreshAllData}
+                onExecuted={() => setActiveTab('session')}
+              />
+            )}
 
-          {activeTab === 'workstation' && (
-            <WorkstationView
-              entries={workstationEntries}
-              onRefresh={refreshAllData}
-            />
-          )}
+            {activeTab === 'workstation' && (
+              <WorkstationView
+                entries={workstationEntries}
+                onRefresh={refreshAllData}
+              />
+            )}
 
-          {activeTab === 'crawler' && (
-            <CrawlerView crawls={crawls} onRefresh={refreshAllData} />
-          )}
+            {activeTab === 'crawler' && (
+              <CrawlerView crawls={crawls} onRefresh={refreshAllData} />
+            )}
 
-          {activeTab === 'terminal' && config && (
-            <TerminalView
-              config={config}
-              sessions={sessions}
-              activeSessionId={activeSessionId}
-              onSelectSession={setActiveSessionId}
-              onDataChanged={refreshAllData}
-            />
-          )}
+            {activeTab === 'terminal' && config && (
+              <TerminalView
+                config={config}
+                sessions={sessions}
+                activeSessionId={activeSessionId}
+                onSelectSession={setActiveSessionId}
+                onDataChanged={refreshAllData}
+              />
+            )}
 
-          {activeTab === 'settings' && config && (
-            <SettingsView
-              config={config}
-              devices={devices}
-              geminiConfigured={geminiConfigured}
-              onRefresh={refreshAllData}
-            />
-          )}
+            {activeTab === 'settings' && config && (
+              <SettingsView
+                config={config}
+                devices={devices}
+                geminiConfigured={geminiConfigured}
+                onRefresh={refreshAllData}
+              />
+            )}
 
-          {activeTab === 'blueprints' && <BlueprintsView files={blueprints} />}
+            {activeTab === 'blueprints' && <BlueprintsView files={blueprints} />}
+          </div>
         </main>
       </div>
     </div>

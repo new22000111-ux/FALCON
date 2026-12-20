@@ -15,6 +15,52 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .hidden { display: none !important; }
 
+    /* Subtle calm monochrome motion */
+    @keyframes falconFadeUp {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes falconFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes falconPulse {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.95; }
+    }
+    @keyframes falconCaret {
+      0%, 48% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+    .anim-msg { animation: falconFadeUp 190ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-panel { animation: falconFadeIn 170ms ease-out both; }
+    .think-dot {
+      display: inline-block;
+      width: 4px;
+      height: 4px;
+      background: #d4d4d4;
+      animation: falconPulse 1.25s ease-in-out infinite;
+    }
+    .think-dot:nth-child(2) { animation-delay: 180ms; }
+    .think-dot:nth-child(3) { animation-delay: 360ms; }
+    .think-dots { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+    .stream-cursor {
+      display: inline-block;
+      width: 6px;
+      height: 0.95em;
+      background: #d4d4d4;
+      vertical-align: -2px;
+      margin-inline-start: 3px;
+      animation: falconCaret 1s steps(1) infinite;
+    }
+    button, input, select {
+      transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-msg, .anim-panel, .think-dot, .stream-cursor { animation: none !important; }
+      button, input, select, .progress-fill { transition: none !important; }
+    }
+
     /* Auth Gate */
     #auth-screen {
       min-height: 100vh;
@@ -30,6 +76,7 @@
       background: #050505;
       display: grid;
       grid-template-columns: 1.3fr 1fr;
+      animation: falconFadeUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @media (max-width: 760px) {
       .auth-grid { grid-template-columns: 1fr; }
@@ -71,6 +118,7 @@
       border-left: 1px solid #202020;
       border-right: 1px solid #202020;
       background: #050505;
+      animation: falconFadeIn 200ms ease-out both;
     }
     .topbar {
       padding: 10px 14px;
@@ -83,7 +131,7 @@
       font-size: 11px;
       color: #737373;
     }
-    .topbar-actions { display: flex; align-items: center; gap: 10px; direction: ltr; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; direction: ltr; flex-wrap: wrap; }
     .link-btn {
       background: transparent;
       border: none;
@@ -98,7 +146,7 @@
       border-bottom: 1px solid #303030;
       background: #0c0c0c;
       padding: 12px 14px;
-      max-height: 300px;
+      max-height: 310px;
       overflow-y: auto;
     }
     .overlay-head {
@@ -146,12 +194,11 @@
       text-align: center;
     }
     .msg {
-      padding: 12px;
+      padding: 12px 14px;
       border: 1px solid #202020;
       background: #0a0a0a;
       font-size: 14px;
       line-height: 1.65;
-      white-space: pre-wrap;
       word-break: break-word;
     }
     .msg.user {
@@ -159,16 +206,66 @@
       background: #141414;
       color: #ffffff;
       margin-right: 36px;
+      white-space: pre-wrap;
     }
     .msg.agent { margin-left: 20px; color: #e5e5e5; }
     .msg-meta {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 10px;
       color: #737373;
       margin-bottom: 6px;
       direction: ltr;
     }
+
+    /* Clean Markdown Typography */
+    .md-root { display: flex; flex-direction: column; gap: 8px; }
+    .md-p { white-space: pre-wrap; line-height: 1.68; }
+    .md-h { font-weight: 600; color: #fff; padding-top: 2px; }
+    .md-h1 { font-size: 16px; }
+    .md-h2 { font-size: 15px; }
+    .md-h3 { font-size: 14px; }
+    .md-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .md-list-ord { list-style: decimal inside; display: flex; flex-direction: column; gap: 4px; }
+    .md-li { display: flex; align-items: flex-start; gap: 7px; line-height: 1.6; }
+    .md-bullet { color: #737373; user-select: none; }
+    .md-quote { border-right: 2px solid #404040; padding-right: 10px; color: #b3b3b3; white-space: pre-wrap; }
+    .md-hr { border: none; border-top: 1px solid #242424; margin: 4px 0; }
+    .md-code-inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      padding: 1px 5px;
+      background: #151515;
+      border: 1px solid #2a2a2a;
+      color: #f5f5f5;
+      direction: ltr;
+      display: inline-block;
+    }
+    .md-code-block {
+      border: 1px solid #262626;
+      background: #040404;
+      direction: ltr;
+      text-align: left;
+      overflow-x: auto;
+    }
+    .md-code-lang {
+      padding: 4px 10px;
+      border-bottom: 1px solid #1c1c1c;
+      font-size: 10px;
+      color: #737373;
+    }
+    .md-code-pre {
+      padding: 10px;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #e5e5e5;
+      white-space: pre;
+    }
+    .md-root a { color: #fff; text-decoration: underline; text-decoration-color: #525252; }
+    .md-root a:hover { text-decoration-color: #fff; }
+    .md-root strong { color: #fff; font-weight: 600; }
+    .md-root em { color: #d4d4d4; font-style: italic; }
 
     .trace-box {
       border: 1px solid #242424;
@@ -183,9 +280,12 @@
       background: transparent;
       border: none;
       color: #a3a3a3;
-      padding: 4px 8px;
+      padding: 5px 8px;
       font-size: 10px;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     .trace-toggle:hover { color: #fff; }
     .trace-body {
@@ -254,7 +354,7 @@
     .btn.primary:hover { background: #e5e5e5; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .progress-track { height: 3px; background: #1a1a1a; margin: 6px 0; }
-    .progress-fill { height: 100%; background: #e5e5e5; }
+    .progress-fill { height: 100%; background: #e5e5e5; transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1); }
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     label { display: block; font-size: 11px; color: #a3a3a3; margin-bottom: 4px; }
     .log-line {
@@ -295,6 +395,7 @@
       <div class="mono" dir="ltr" id="active-session-id">session</div>
       <div class="topbar-actions mono">
         <span id="bg-status" class="hidden" style="color:#d4d4d4;"></span>
+        <button type="button" class="link-btn" id="btn-effort">effort:medium</button>
         <button type="button" class="link-btn" id="btn-sessions">/sessions</button>
         <button type="button" class="link-btn active" id="btn-agent">/agent1</button>
         <button type="button" class="link-btn" id="btn-settings">settings</button>
@@ -303,7 +404,7 @@
     </div>
 
     <!-- Inline /sessions Overlay -->
-    <div id="overlay-sessions" class="overlay hidden">
+    <div id="overlay-sessions" class="overlay anim-panel hidden">
       <div class="overlay-head">
         <span class="mono" dir="ltr">/sessions</span>
         <div class="row">
@@ -315,7 +416,7 @@
     </div>
 
     <!-- Inline /agent Overlay -->
-    <div id="overlay-agent" class="overlay hidden">
+    <div id="overlay-agent" class="overlay anim-panel hidden">
       <div class="overlay-head">
         <div class="row mono" dir="ltr">
           <button type="button" class="btn" id="pick-agent1">agent1</button>
@@ -330,12 +431,12 @@
         </div>
         <div class="progress-track"><div class="progress-fill" id="a2-progress" style="width:0%"></div></div>
         <div id="a2-channel" style="max-height:140px;overflow-y:auto;margin-top:8px;"></div>
-        <div id="a2-report" style="max-height:140px;overflow-y:auto;margin-top:8px;font-size:11px;white-space:pre-wrap;color:#d4d4d4;"></div>
+        <div id="a2-report" style="max-height:140px;overflow-y:auto;margin-top:8px;font-size:12px;color:#d4d4d4;"></div>
       </div>
     </div>
 
     <!-- Inline Settings Overlay -->
-    <div id="overlay-settings" class="overlay hidden">
+    <div id="overlay-settings" class="overlay anim-panel hidden">
       <div class="overlay-head">
         <span class="mono" dir="ltr">config</span>
         <button type="button" class="btn" id="btn-close-settings">×</button>
@@ -355,6 +456,15 @@
             <input id="cfg-model" type="text" dir="ltr" />
           </div>
           <div>
+            <label for="cfg-effort">التفكير (effort)</label>
+            <select id="cfg-effort">
+              <option value="minimal">minimal</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </div>
+          <div>
             <label for="cfg-depth">عمق الزحف</label>
             <input id="cfg-depth" type="number" min="1" max="5" />
           </div>
@@ -368,9 +478,9 @@
     </div>
 
     <div class="messages" id="messages"></div>
-    <div id="error-bar" class="error-bar hidden"></div>
+    <div id="error-bar" class="error-bar anim-panel hidden"></div>
     <form class="composer" id="chat-form">
-      <input type="text" id="chat-input" placeholder="تحدث مع Agent 1 أو /session أو /agent..." autocomplete="off" />
+      <input type="text" id="chat-input" placeholder="تحدث مع Agent 1 أو /session أو /agent أو /effort..." autocomplete="off" />
       <button type="submit" class="btn primary" id="chat-send">إرسال</button>
     </form>
   </div>
@@ -409,7 +519,9 @@
     let sessions = [];
     let activeSession = null;
     let activeAgent = 'agent1';
+    let currentConfig = { provider: 'gemini', model: 'gemini-helium', thinkingLevel: 'medium', maxCrawlDepth: 2, maxPagesPerRun: 6 };
     let pollTimer = null;
+    let liveDraft = null;
 
     const $ = (id) => document.getElementById(id);
 
@@ -436,6 +548,228 @@
       $('overlay-settings').classList.toggle('hidden', name !== 'settings');
     }
 
+    function makeDots() {
+      const wrap = document.createElement('span');
+      wrap.className = 'think-dots';
+      for (let i = 0; i < 3; i++) {
+        const d = document.createElement('span');
+        d.className = 'think-dot';
+        wrap.appendChild(d);
+      }
+      return wrap;
+    }
+
+    /* Safe DOM Markdown Renderer (cleans raw * / ** / # / ` with zero innerHTML) */
+    function appendInline(parent, text) {
+      const re = /(`[^`\n]+`)|(\*\*\*[^*\n]+\*\*\*)|(\*\*[^*\n]+\*\*)|(~~[^~\n]+~~)|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))|(\*(?!\s)[^*\n]+?(?<!\s)\*)|(__[^_\n]+__)/g;
+      let last = 0;
+      let m;
+      const pushClean = (str) => {
+        if (!str) return;
+        const cleaned = str
+          .replace(/\*\*/g, '')
+          .replace(/(^|[\s(\[«])\*([^\s*])/g, '$1$2')
+          .replace(/([^\s*])\*(?=[\s).,!?:;\]»]|$)/g, '$1');
+        if (cleaned) parent.appendChild(document.createTextNode(cleaned));
+      };
+      while ((m = re.exec(text)) !== null) {
+        if (m.index > last) pushClean(text.slice(last, m.index));
+        const full = m[0];
+        if (m[1]) {
+          const code = document.createElement('code');
+          code.className = 'md-code-inline';
+          code.textContent = full.slice(1, -1);
+          parent.appendChild(code);
+        } else if (m[2]) {
+          const st = document.createElement('strong');
+          const em = document.createElement('em');
+          em.textContent = full.slice(3, -3);
+          st.appendChild(em);
+          parent.appendChild(st);
+        } else if (m[3] || m[7]) {
+          const st = document.createElement('strong');
+          st.textContent = full.slice(2, -2);
+          parent.appendChild(st);
+        } else if (m[4]) {
+          const del = document.createElement('del');
+          del.textContent = full.slice(2, -2);
+          parent.appendChild(del);
+        } else if (m[5]) {
+          const lm = full.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+          if (lm) {
+            const a = document.createElement('a');
+            a.href = lm[2];
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = lm[1];
+            parent.appendChild(a);
+          } else {
+            pushClean(full);
+          }
+        } else if (m[6]) {
+          const em = document.createElement('em');
+          em.textContent = full.slice(1, -1);
+          parent.appendChild(em);
+        }
+        last = re.lastIndex;
+      }
+      if (last < text.length) pushClean(text.slice(last));
+    }
+
+    function renderMarkdown(raw, appendCursor) {
+      const root = document.createElement('div');
+      root.className = 'md-root';
+      const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+      let i = 0;
+      let para = [];
+      let lastTextTarget = null;
+
+      const flushPara = () => {
+        if (!para.length) return;
+        const p = document.createElement('p');
+        p.className = 'md-p';
+        appendInline(p, para.join('\n').trim());
+        root.appendChild(p);
+        lastTextTarget = p;
+        para = [];
+      };
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const t = line.trim();
+        const fence = t.match(/^```([a-zA-Z0-9_-]*)\s*$/);
+        if (fence) {
+          flushPara();
+          const wrap = document.createElement('div');
+          wrap.className = 'md-code-block';
+          if (fence[1]) {
+            const hdr = document.createElement('div');
+            hdr.className = 'md-code-lang mono';
+            hdr.textContent = fence[1];
+            wrap.appendChild(hdr);
+          }
+          const buf = [];
+          i++;
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            buf.push(lines[i]);
+            i++;
+          }
+          if (i < lines.length) i++;
+          const pre = document.createElement('pre');
+          pre.className = 'md-code-pre mono';
+          pre.textContent = buf.join('\n');
+          wrap.appendChild(pre);
+          root.appendChild(wrap);
+          lastTextTarget = null;
+          continue;
+        }
+        if (!t) { flushPara(); i++; continue; }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
+          flushPara();
+          const hr = document.createElement('hr');
+          hr.className = 'md-hr';
+          root.appendChild(hr);
+          lastTextTarget = null;
+          i++;
+          continue;
+        }
+        const hm = t.match(/^(#{1,4})\s+(.+)$/);
+        if (hm) {
+          flushPara();
+          const h = document.createElement('div');
+          h.className = 'md-h md-h' + Math.min(hm[1].length, 3);
+          appendInline(h, hm[2]);
+          root.appendChild(h);
+          lastTextTarget = h;
+          i++;
+          continue;
+        }
+        if (/^>\s?/.test(t)) {
+          flushPara();
+          const qLines = [];
+          while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+            qLines.push(lines[i].trim().replace(/^>\s?/, ''));
+            i++;
+          }
+          const bq = document.createElement('blockquote');
+          bq.className = 'md-quote';
+          appendInline(bq, qLines.join('\n'));
+          root.appendChild(bq);
+          lastTextTarget = bq;
+          continue;
+        }
+        if (/^[*•-]\s+/.test(t)) {
+          flushPara();
+          const ul = document.createElement('ul');
+          ul.className = 'md-list';
+          while (i < lines.length && /^[*•-]\s+/.test(lines[i].trim())) {
+            const li = document.createElement('li');
+            li.className = 'md-li';
+            const dot = document.createElement('span');
+            dot.className = 'md-bullet';
+            dot.textContent = '•';
+            const txt = document.createElement('span');
+            appendInline(txt, lines[i].trim().replace(/^[*•-]\s+/, ''));
+            li.appendChild(dot);
+            li.appendChild(txt);
+            ul.appendChild(li);
+            lastTextTarget = txt;
+            i++;
+          }
+          root.appendChild(ul);
+          continue;
+        }
+        if (/^\d+[.)]\s+/.test(t)) {
+          flushPara();
+          const ol = document.createElement('ol');
+          ol.className = 'md-list-ord';
+          while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+            const li = document.createElement('li');
+            appendInline(li, lines[i].trim().replace(/^\d+[.)]\s+/, ''));
+            ol.appendChild(li);
+            lastTextTarget = li;
+            i++;
+          }
+          root.appendChild(ol);
+          continue;
+        }
+        para.push(line);
+        i++;
+      }
+      flushPara();
+
+      if (appendCursor) {
+        const cur = document.createElement('span');
+        cur.className = 'stream-cursor';
+        if (lastTextTarget) lastTextTarget.appendChild(cur);
+        else root.appendChild(cur);
+      }
+      return root;
+    }
+
+    function renderTraceBox(label, items, active) {
+      if (!items || !items.length) return null;
+      const box = document.createElement('div');
+      box.className = 'trace-box anim-panel';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trace-toggle mono';
+      const txt = document.createElement('span');
+      txt.textContent = '▸ ' + label + ' (' + items.length + ')';
+      btn.appendChild(txt);
+      if (active) btn.appendChild(makeDots());
+      const body = document.createElement('div');
+      body.className = 'trace-body mono anim-panel hidden';
+      body.textContent = items.join('\n---\n');
+      btn.onclick = () => {
+        const isHidden = body.classList.toggle('hidden');
+        txt.textContent = (isHidden ? '▸ ' : '▾ ') + label + ' (' + items.length + ')';
+      };
+      box.appendChild(btn);
+      box.appendChild(body);
+      return box;
+    }
+
     async function checkAuth() {
       const status = await api('/api/auth/status');
       setupRequired = Boolean(status.setupRequired);
@@ -457,6 +791,7 @@
         api('/api/config'),
       ]);
       sessions = sesData.sessions || [];
+      currentConfig = cfgData || currentConfig;
       if (!activeSession && sessions.length > 0) activeSession = sessions[0];
       else if (activeSession) {
         activeSession = sessions.find((s) => s.id === activeSession.id) || sessions[0] || null;
@@ -466,43 +801,25 @@
         activeSession = created.session;
         sessions = [activeSession];
       }
-      $('cfg-provider').value = cfgData.provider || 'gemini';
-      $('cfg-model').value = cfgData.model || 'gemini-helium';
-      $('cfg-depth').value = cfgData.maxCrawlDepth || 2;
-      $('cfg-pages').value = cfgData.maxPagesPerRun || 6;
+      $('cfg-provider').value = currentConfig.provider || 'gemini';
+      $('cfg-model').value = currentConfig.model || 'gemini-helium';
+      $('cfg-effort').value = currentConfig.thinkingLevel || 'medium';
+      $('cfg-depth').value = currentConfig.maxCrawlDepth || 2;
+      $('cfg-pages').value = currentConfig.maxPagesPerRun || 6;
       render();
       managePolling();
-    }
-
-    function renderTraceBox(label, items) {
-      if (!items || !items.length) return null;
-      const box = document.createElement('div');
-      box.className = 'trace-box';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'trace-toggle mono';
-      btn.textContent = '▸ ' + label + ' (' + items.length + ')';
-      const body = document.createElement('div');
-      body.className = 'trace-body mono hidden';
-      body.textContent = items.join('\n---\n');
-      btn.onclick = () => {
-        const isHidden = body.classList.toggle('hidden');
-        btn.textContent = (isHidden ? '▸ ' : '▾ ') + label + ' (' + items.length + ')';
-      };
-      box.appendChild(btn);
-      box.appendChild(body);
-      return box;
     }
 
     function render() {
       $('active-session-id').textContent = activeSession ? activeSession.id : 'session';
       $('btn-agent').textContent = '/' + activeAgent;
+      $('btn-effort').textContent = 'effort:' + (currentConfig.thinkingLevel || 'medium');
       $('pick-agent1').classList.toggle('primary', activeAgent === 'agent1');
       $('pick-agent2').classList.toggle('primary', activeAgent === 'agent2');
       $('agent2-panel').classList.toggle('hidden', activeAgent !== 'agent2');
       $('chat-input').placeholder = activeAgent === 'agent2'
         ? 'ملاحظة لـ Agent 2 أو /agent 1...'
-        : 'تحدث مع Agent 1 أو /session أو /agent...';
+        : 'تحدث مع Agent 1 أو /session أو /agent أو /effort...';
 
       // Sessions list
       const sList = $('sessions-list');
@@ -533,30 +850,36 @@
       const mWrap = $('messages');
       mWrap.innerHTML = '';
       const msgs = (activeSession && activeSession.messages) || [];
-      if (!msgs.length) {
+      if (!msgs.length && !liveDraft) {
         const empty = document.createElement('div');
         empty.className = 'empty';
-        empty.textContent = 'اكتب رسالة لـ Agent 1 أو /session أو /agent';
+        empty.textContent = 'اكتب رسالة لـ Agent 1 أو /session أو /agent أو /effort';
         mWrap.appendChild(empty);
       } else {
         msgs.forEach((m) => {
           const card = document.createElement('div');
-          card.className = 'msg ' + (m.sender === 'user' ? 'user' : 'agent');
+          card.className = 'msg anim-msg ' + (m.sender === 'user' ? 'user' : 'agent');
           const meta = document.createElement('div');
           meta.className = 'msg-meta mono';
           meta.textContent = m.sender + (m.isFollowUp ? ' · verified' : '');
           card.appendChild(meta);
 
           if (m.sender !== 'user') {
+            const thBox = renderTraceBox('تفكير', m.thoughts || [], false);
+            if (thBox) card.appendChild(thBox);
             const toolsBox = renderTraceBox('tools', (m.tools || []).map((t) =>
               t.name + ' [' + t.status + ']' + (t.output ? '\n' + t.output : '')
-            ));
+            ), false);
             if (toolsBox) card.appendChild(toolsBox);
           }
 
-          const body = document.createElement('div');
-          body.textContent = m.text || '';
-          card.appendChild(body);
+          if (m.sender === 'user') {
+            const body = document.createElement('div');
+            body.textContent = m.text || '';
+            card.appendChild(body);
+          } else {
+            card.appendChild(renderMarkdown(m.text || '', false));
+          }
 
           if (m.sources && m.sources.length) {
             const srcWrap = document.createElement('div');
@@ -574,6 +897,54 @@
           mWrap.appendChild(card);
         });
       }
+
+      // Live streaming bubble
+      if (liveDraft) {
+        const card = document.createElement('div');
+        card.className = 'msg agent anim-msg';
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta mono';
+        const lbl = document.createElement('span');
+        lbl.textContent = 'agent1';
+        meta.appendChild(lbl);
+        meta.appendChild(makeDots());
+        card.appendChild(meta);
+
+        const mergedThoughts = liveDraft.thoughts.slice();
+        if (liveDraft.thoughtLive.trim()) mergedThoughts.push(liveDraft.thoughtLive.trim());
+        const thBox = renderTraceBox('تفكير', mergedThoughts, Boolean(liveDraft.thoughtLive));
+        if (thBox) card.appendChild(thBox);
+        const toolsBox = renderTraceBox(
+          'tools',
+          liveDraft.tools.map((t) => t.name + ' [' + t.status + ']' + (t.output ? '\n' + t.output : '')),
+          liveDraft.tools.some((t) => t.status === 'running')
+        );
+        if (toolsBox) card.appendChild(toolsBox);
+
+        if (liveDraft.text) {
+          card.appendChild(renderMarkdown(liveDraft.text, true));
+        } else {
+          const wait = document.createElement('div');
+          wait.style.padding = '4px 0';
+          wait.appendChild(makeDots());
+          card.appendChild(wait);
+        }
+        if (liveDraft.sources.length) {
+          const srcWrap = document.createElement('div');
+          srcWrap.className = 'sources mono';
+          liveDraft.sources.forEach((src) => {
+            const a = document.createElement('a');
+            a.href = src.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = src.title || src.url;
+            srcWrap.appendChild(a);
+          });
+          card.appendChild(srcWrap);
+        }
+        mWrap.appendChild(card);
+      }
+
       mWrap.scrollTop = mWrap.scrollHeight;
 
       // Agent 2 panel
@@ -595,7 +966,73 @@
         div.textContent = line.sender + ': ' + line.text;
         ch.appendChild(div);
       });
-      $('a2-report').textContent = a2.latestReport || '';
+      const repWrap = $('a2-report');
+      repWrap.innerHTML = '';
+      if (a2.latestReport) repWrap.appendChild(renderMarkdown(a2.latestReport, false));
+    }
+
+    function upsertTool(list, tool) {
+      const idx = list.findIndex((t) => t.id === tool.id);
+      if (idx === -1) return list.concat([tool]);
+      const next = list.slice();
+      next[idx] = tool;
+      return next;
+    }
+
+    async function streamMessage(sid, text) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/message/stream', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok || !res.body) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || ('HTTP ' + res.status));
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop() || '';
+        for (const chunk of parts) {
+          const line = chunk.trim();
+          if (!line.startsWith('data:')) continue;
+          let evt;
+          try { evt = JSON.parse(line.slice(5).trim()); } catch (_) { continue; }
+          if (evt.type === 'thought_delta') {
+            liveDraft.thoughtLive += evt.delta || '';
+            render();
+          } else if (evt.type === 'thought') {
+            liveDraft.thoughtLive = '';
+            if (evt.text && !liveDraft.thoughts.includes(evt.text)) liveDraft.thoughts.push(evt.text);
+            render();
+          } else if (evt.type === 'tool_start' || evt.type === 'tool_end') {
+            liveDraft.tools = upsertTool(liveDraft.tools, evt.tool);
+            render();
+          } else if (evt.type === 'text_delta') {
+            liveDraft.text += evt.delta || '';
+            render();
+          } else if (evt.type === 'sources') {
+            liveDraft.sources = evt.sources || [];
+            render();
+          } else if (evt.type === 'done') {
+            activeSession = evt.session;
+            liveDraft = null;
+            render();
+            managePolling();
+          } else if (evt.type === 'error') {
+            throw new Error(evt.error || 'Stream error');
+          }
+        }
+      }
     }
 
     function managePolling() {
@@ -637,6 +1074,7 @@
       token = null;
       await checkAuth();
     };
+    $('btn-effort').onclick = () => setOverlay($('overlay-settings').classList.contains('hidden') ? 'settings' : null);
     $('btn-sessions').onclick = () => setOverlay($('overlay-sessions').classList.contains('hidden') ? 'sessions' : null);
     $('btn-agent').onclick = () => setOverlay($('overlay-agent').classList.contains('hidden') ? 'agent' : null);
     $('btn-settings').onclick = () => setOverlay($('overlay-settings').classList.contains('hidden') ? 'settings' : null);
@@ -668,16 +1106,19 @@
       e.preventDefault();
       showError('');
       try {
-        await api('/api/config', {
+        const saved = await api('/api/config', {
           method: 'PUT',
           body: JSON.stringify({
             provider: $('cfg-provider').value,
             model: $('cfg-model').value.trim(),
+            thinkingLevel: $('cfg-effort').value,
             maxCrawlDepth: Number($('cfg-depth').value),
             maxPagesPerRun: Number($('cfg-pages').value),
           }),
         });
+        currentConfig = saved;
         setOverlay(null);
+        render();
       } catch (err) { showError(err.message); }
     };
 
@@ -689,17 +1130,22 @@
       input.value = '';
       showError('');
 
-      // Slash commands: /session, /sessions, /agent
       const low = text.toLowerCase();
-      if (low === '/session' || low === '/sessions') {
-        setOverlay('sessions'); return;
-      }
-      if (low.startsWith('/session new') || low.startsWith('/sessions new')) {
-        await $('btn-new-session').onclick(); return;
-      }
+      if (low === '/session' || low === '/sessions') { setOverlay('sessions'); return; }
+      if (low.startsWith('/session new') || low.startsWith('/sessions new')) { await $('btn-new-session').onclick(); return; }
       if (low === '/agent') { setOverlay('agent'); return; }
       if (low === '/agent 1' || low === '/agent agent1') { activeAgent = 'agent1'; setOverlay(null); render(); return; }
       if (low === '/agent 2' || low === '/agent agent2') { activeAgent = 'agent2'; setOverlay('agent'); render(); return; }
+      if (low === '/effort' || low === '/thinking') { setOverlay('settings'); return; }
+      if (low.startsWith('/effort ') || low.startsWith('/thinking ')) {
+        const val = low.split(/\s+/)[1];
+        try {
+          const saved = await api('/api/config', { method: 'PUT', body: JSON.stringify({ thinkingLevel: val }) });
+          currentConfig = saved;
+          render();
+        } catch (err) { showError(err.message); }
+        return;
+      }
 
       if (activeAgent === 'agent2') {
         try {
@@ -714,16 +1160,14 @@
 
       $('chat-send').disabled = true;
       activeSession.messages.push({ sender: 'user', text });
+      liveDraft = { thoughts: [], thoughtLive: '', tools: [], text: '', sources: [] };
       render();
       try {
-        const res = await api('/api/sessions/' + encodeURIComponent(activeSession.id) + '/message', {
-          method: 'POST', body: JSON.stringify({ text })
-        });
-        activeSession = res.session;
-        render();
-        managePolling();
+        await streamMessage(activeSession.id, text);
       } catch (err) {
+        liveDraft = null;
         showError(err.message);
+        render();
       } finally {
         $('chat-send').disabled = false;
       }
