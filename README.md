@@ -8,7 +8,7 @@ Self-hosted dual-agent workspace with session memory and isolated execution.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/its-zain-dev/FLACON/main/install.sh | bash
 ```
 
 ## Usage
