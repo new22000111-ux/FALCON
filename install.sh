@@ -18,7 +18,8 @@ fi
 mkdir -p "$BIN_DIR"
 
 if [ -d "$INSTALL_DIR/.git" ]; then
-  git -C "$INSTALL_DIR" pull --ff-only
+  git -C "$INSTALL_DIR" config core.fileMode false || true
+  git -C "$INSTALL_DIR" -c core.fileMode=false pull --ff-only
 elif [ -f "./python_backend/app.py" ]; then
   INSTALL_DIR="$(pwd)"
 else
