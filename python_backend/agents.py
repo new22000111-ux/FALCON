@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -103,6 +104,68 @@ def crawl_with_rust_or_python(url: str, timeout_s: int = 15) -> dict[str, Any]:
         }
 
 
+WEB_SEARCH_TOOL: dict[str, Any] = {
+    "type": "function",
+    "name": "web_search",
+    "description": (
+        "Search the live public web for real URLs, titles, and snippets matching a query. "
+        "Always use this to find real pages before calling scrape_url. Never guess URLs."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Search query string."},
+            "max_results": {"type": "integer", "description": "Max results (1-8)."},
+        },
+        "required": ["query"],
+    },
+}
+
+
+def web_search_public(query: str, max_results: int = 6, timeout_s: int = 15) -> list[dict[str, str]]:
+    """
+    Runs a live public web search without requiring any paid grounding quota.
+    Returns real {title, url, snippet} results for scrape_url.
+    """
+    q = query.strip()
+    if not q:
+        return []
+    limit = max(1, min(int(max_results or 6), 8))
+    headers = {"User-Agent": "falcon-Agent/1.0 (+public-research-search)"}
+    results: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    with httpx.Client(timeout=timeout_s, follow_redirects=True, headers=headers) as client:
+        res = client.get("https://html.duckduckgo.com/html/", params={"q": q})
+        res.raise_for_status()
+        soup = BeautifulSoup(res.text, "html.parser")
+        for node in soup.select(".result"):
+            if len(results) >= limit:
+                break
+            link_el = node.select_one("a.result__a")
+            if not link_el:
+                continue
+            href = str(link_el.get("href") or "").strip()
+            if href.startswith("//"):
+                href = "https:" + href
+            parsed = urlparse(href)
+            if "duckduckgo.com" in (parsed.hostname or "") and parsed.path.startswith("/l/"):
+                uddg = parse_qs(parsed.query).get("uddg", [""])[0]
+                if uddg:
+                    href = unquote(uddg)
+            final_parsed = urlparse(href)
+            if final_parsed.scheme not in ("http", "https") or not final_parsed.hostname:
+                continue
+            if href in seen:
+                continue
+            seen.add(href)
+            title = " ".join(link_el.get_text(" ").split())[:160]
+            snippet_el = node.select_one(".result__snippet")
+            snippet = " ".join(snippet_el.get_text(" ").split())[:320] if snippet_el else ""
+            results.append({"title": title or href, "url": href, "snippet": snippet})
+    return results
+
+
 def call_configured_model_with_search_and_scrape(
     config: dict[str, Any],
     system_instruction: str,
@@ -111,9 +174,10 @@ def call_configured_model_with_search_and_scrape(
     max_scrapes: int = 6,
 ) -> tuple[str, list[dict[str, Any]]]:
     """
-    Runs a model call equipped with BOTH live web search (`google_search`)
-    AND real scraping (`scrape_url`) when provider is Gemini.
-    Non-Gemini providers fall back cleanly without inventing search results or URLs.
+    Runs a model call equipped with BOTH live web search AND real scraping.
+    On Gemini, tries native `google_search` + `scrape_url` first; if the API key
+    hits HTTP 429 on grounding quota (common on free tier), retries seamlessly
+    with the `web_search` + `scrape_url` function tools so live search still works.
     """
     provider = config.get("provider", "gemini")
     model = config.get("model", "gemini-helium")
@@ -124,13 +188,27 @@ def call_configured_model_with_search_and_scrape(
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY environment variable is not set.")
 
-        tools: list[dict[str, Any]] = [{"type": "google_search"}, SCRAPE_URL_TOOL]
         history: list[Any] = [
             {"type": "user_input", "content": [{"type": "text", "text": user_input}]}
         ]
         last_text = ""
+        use_native_grounding = True
 
-        def _execute_scrape_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        def _active_tools() -> list[dict[str, Any]]:
+            if use_native_grounding:
+                return [{"type": "google_search"}, SCRAPE_URL_TOOL]
+            return [WEB_SEARCH_TOOL, SCRAPE_URL_TOOL]
+
+        def _execute_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if name == "web_search":
+                try:
+                    found = web_search_public(
+                        str(args.get("query", "")),
+                        int(args.get("max_results", 6) or 6),
+                    )
+                    return {"ok": True, "count": len(found), "results": found}
+                except Exception as exc:
+                    return {"ok": False, "error": str(exc), "results": []}
             if name != "scrape_url":
                 return {"ok": False, "error": f"Unknown tool: {name}"}
             target_url = str(args.get("url", "")).strip()
@@ -149,7 +227,8 @@ def call_configured_model_with_search_and_scrape(
             # Pure-Python REST fallback (e.g., Android Termux without pydantic-core)
             endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
             with httpx.Client(timeout=120) as client:
-                for _ in range(max_rounds):
+                round_idx = 0
+                while round_idx < max_rounds:
                     res = client.post(
                         endpoint,
                         headers={
@@ -160,11 +239,31 @@ def call_configured_model_with_search_and_scrape(
                             "model": model,
                             "system_instruction": system_instruction,
                             "input": history,
-                            "tools": tools,
+                            "tools": _active_tools(),
                             "store": False,
                         },
                     )
-                    res.raise_for_status()
+                    if res.status_code == 429 and use_native_grounding:
+                        # Free-tier keys often return 429 when google_search grounding is attached.
+                        # Retry seamlessly with live function-tool web_search + scrape_url.
+                        use_native_grounding = False
+                        continue
+                    if res.status_code >= 400:
+                        detail = ""
+                        try:
+                            err_json = res.json()
+                            if isinstance(err_json, dict):
+                                detail = str(
+                                    (err_json.get("error") or {}).get("message")
+                                    or err_json.get("message")
+                                    or res.text
+                                )
+                        except Exception:
+                            detail = res.text
+                        raise RuntimeError(
+                            f"Gemini API HTTP {res.status_code}: {detail.strip()[:400]}"
+                        )
+                    round_idx += 1
                     data = res.json()
                     steps = list(data.get("steps") or [])
                     history.extend(steps)
@@ -189,7 +288,7 @@ def call_configured_model_with_search_and_scrape(
                     for call in calls:
                         name = str(call.get("name", ""))
                         args = call.get("arguments") or {}
-                        payload = _execute_scrape_call(name, args)
+                        payload = _execute_tool_call(name, args)
                         tool_results.append(
                             {
                                 "type": "function_result",
@@ -202,14 +301,22 @@ def call_configured_model_with_search_and_scrape(
             return last_text, scraped_pages
 
         client = genai.Client(api_key=api_key)
-        for _ in range(max_rounds):
-            result = client.interactions.create(
-                model=model,
-                system_instruction=system_instruction,
-                input=history,
-                tools=tools,
-                store=False,
-            )
+        round_idx = 0
+        while round_idx < max_rounds:
+            try:
+                result = client.interactions.create(
+                    model=model,
+                    system_instruction=system_instruction,
+                    input=history,
+                    tools=_active_tools(),
+                    store=False,
+                )
+            except Exception as exc:
+                if use_native_grounding and "429" in str(exc):
+                    use_native_grounding = False
+                    continue
+                raise
+            round_idx += 1
             steps = list(getattr(result, "steps", None) or [])
             history.extend(steps)
             if getattr(result, "output_text", None):
@@ -223,7 +330,7 @@ def call_configured_model_with_search_and_scrape(
             for call in calls:
                 name = getattr(call, "name", "")
                 args = getattr(call, "arguments", {}) or {}
-                payload = _execute_scrape_call(name, args)
+                payload = _execute_tool_call(name, args)
                 tool_results.append(
                     {
                         "type": "function_result",

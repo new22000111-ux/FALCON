@@ -22,7 +22,7 @@ import {
   validatePublicCrawlUrl,
   verifyExecutorIsolation,
 } from '../lib/workstation-utils';
-import { crawlPublicUrl } from './crawler';
+import { crawlPublicUrl, searchPublicWeb } from './crawler';
 import {
   getSessionRecord,
   listWorkstationFiles,
@@ -153,6 +153,21 @@ const SCRAPE_URL_TOOL = {
       },
     },
     required: ['url'],
+  },
+};
+
+const WEB_SEARCH_TOOL = {
+  type: 'function' as const,
+  name: 'web_search',
+  description:
+    'Search the live public web for real URLs, titles, and snippets matching a query. Always use this before calling scrape_url when native search grounding is unavailable. Never guess URLs.',
+  parameters: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: 'Search query string.' },
+      maxResults: { type: 'number', description: 'Max results (1-8).' },
+    },
+    required: ['query'],
   },
 };
 
@@ -317,8 +332,9 @@ async function runAgentWithSearchAndScrape(params: {
   const maxRounds = Math.max(1, Math.min(params.maxRounds ?? 5, 8));
   const maxScrapes = Math.max(1, Math.min(params.maxScrapes ?? params.config.maxPagesPerRun, 8));
 
-  const tools = [
-    { type: 'google_search' as const },
+  let useNativeGrounding = true;
+  const activeTools = () => [
+    useNativeGrounding ? { type: 'google_search' as const } : WEB_SEARCH_TOOL,
     SCRAPE_URL_TOOL,
     ...(params.extraTools || []),
   ];
@@ -341,16 +357,30 @@ async function runAgentWithSearchAndScrape(params: {
     }
   };
 
-  for (let round = 1; round <= maxRounds; round++) {
-    const stream = await ai.interactions.create({
-      model,
-      system_instruction: params.systemInstruction,
-      input: history as Parameters<typeof ai.interactions.create>[0]['input'],
-      tools: tools as Parameters<typeof ai.interactions.create>[0]['tools'],
-      generation_config: { thinking_level: thinkingLevel },
-      stream: true,
-      store: false,
-    });
+  let round = 0;
+  while (round < maxRounds) {
+    let stream: Awaited<ReturnType<typeof ai.interactions.create>>;
+    try {
+      stream = await ai.interactions.create({
+        model,
+        system_instruction: params.systemInstruction,
+        input: history as Parameters<typeof ai.interactions.create>[0]['input'],
+        tools: activeTools() as Parameters<typeof ai.interactions.create>[0]['tools'],
+        generation_config: { thinking_level: thinkingLevel },
+        stream: true,
+        store: false,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (useNativeGrounding && (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED'))) {
+        // Free-tier API keys often return 429 on built-in google_search grounding.
+        // Fall back seamlessly to live public web_search + scrape_url function tools.
+        useNativeGrounding = false;
+        continue;
+      }
+      throw err;
+    }
+    round += 1;
 
     let completedSteps: unknown[] = [];
     let roundText = '';
@@ -505,7 +535,29 @@ async function runAgentWithSearchAndScrape(params: {
       params.onEvent?.({ type: 'tool_start', tool: { ...trace } });
 
       let output: unknown;
-      if (call.name === 'scrape_url') {
+      if (call.name === 'web_search') {
+        const query = typeof args.query === 'string' ? args.query.trim() : '';
+        const limit = typeof args.maxResults === 'number' ? args.maxResults : 6;
+        try {
+          const found = await searchPublicWeb(query, params.config, limit);
+          if (found.length > 0) {
+            allSources = mergeWebSources(
+              allSources,
+              found.map((f) => ({ url: f.url, title: f.title }))
+            );
+            params.onSourcesUpdated?.(allSources, round);
+            params.onEvent?.({ type: 'sources', sources: allSources });
+          }
+          output = { ok: true, count: found.length, results: found };
+          trace.status = 'ok';
+          trace.output = `${found.length} live result(s)`;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'search failed';
+          output = { ok: false, error: msg, results: [] };
+          trace.status = 'error';
+          trace.output = msg;
+        }
+      } else if (call.name === 'scrape_url') {
         const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
         const checked = validatePublicCrawlUrl(rawUrl);
         if (!checked.ok) {
@@ -600,7 +652,9 @@ async function runAgentWithSearchAndScrape(params: {
           content: [{ type: 'text', text: 'قدّم الخلاصة النهائية الآن بناءً على نتائج البحث والصفحات المسحوبة فقط.' }],
         },
       ] as Parameters<typeof ai.interactions.create>[0]['input'],
-      tools: [{ type: 'google_search' }] as Parameters<typeof ai.interactions.create>[0]['tools'],
+      ...(useNativeGrounding
+        ? { tools: [{ type: 'google_search' }] as Parameters<typeof ai.interactions.create>[0]['tools'] }
+        : {}),
       generation_config: { thinking_level: thinkingLevel },
       store: false,
     });

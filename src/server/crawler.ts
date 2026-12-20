@@ -162,3 +162,68 @@ export async function crawlPublicUrl(
   saveCrawlSnapshot(snapshot);
   return snapshot;
 }
+
+/**
+ * Live public web search via DuckDuckGo HTML endpoint (no API key or paid grounding quota).
+ * Returns only verified public http(s) URLs suitable for scrape_url.
+ */
+export async function searchPublicWeb(
+  query: string,
+  config: AgentConfig,
+  maxResults = 6
+): Promise<Array<{ title: string; url: string; snippet: string }>> {
+  const q = query.trim();
+  if (!q) return [];
+  const limit = Math.max(1, Math.min(maxResults, 8));
+  const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs || 15000);
+  let html = '';
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': config.userAgent || 'falcon-Agent/1.0 (+public-research-search)',
+        Accept: 'text/html',
+      },
+    });
+    if (!res.ok) throw new Error(`Search HTTP ${res.status}`);
+    html = await res.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const $ = cheerio.load(html);
+  const results: Array<{ title: string; url: string; snippet: string }> = [];
+  const seen = new Set<string>();
+
+  $('.result').each((_, node) => {
+    if (results.length >= limit) return;
+    const linkEl = $(node).find('a.result__a').first();
+    let href = (linkEl.attr('href') || '').trim();
+    if (!href) return;
+    if (href.startsWith('//')) href = `https:${href}`;
+    try {
+      const parsed = new URL(href);
+      if (parsed.hostname.includes('duckduckgo.com') && parsed.pathname.startsWith('/l/')) {
+        const uddg = parsed.searchParams.get('uddg');
+        if (uddg) href = decodeURIComponent(uddg);
+      }
+    } catch {
+      return;
+    }
+    const valid = validatePublicCrawlUrl(href);
+    if (!valid.ok) return;
+    const normalized = valid.url.toString();
+    if (seen.has(normalized)) return;
+    seen.add(normalized);
+    const title = linkEl.text().replace(/\s+/g, ' ').trim().slice(0, 160) || normalized;
+    const snippet = $(node).find('.result__snippet').first().text().replace(/\s+/g, ' ').trim().slice(0, 320);
+    results.push({ title, url: normalized, snippet });
+  });
+
+  return results;
+}
