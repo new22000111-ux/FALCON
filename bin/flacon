@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Resolve symlink target so running via $PREFIX/bin/flacon or ~/.local/bin/flacon
+# always finds the real repository directory (~/.falcon-agent).
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+
 FALCON_HOME="${FALCON_HOME:-$SCRIPT_DIR}"
 PY="$FALCON_HOME/.venv/bin/python"
 if [ ! -x "$PY" ]; then
   PY="python3"
 fi
+
+export PYTHONPATH="$FALCON_HOME${PYTHONPATH:+:$PYTHONPATH}"
 
 CMD="${1:-terminal}"
 shift || true
