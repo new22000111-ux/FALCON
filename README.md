@@ -301,7 +301,7 @@ FALCON/
 Running `chmod +x` earlier may flip git fileMode on Termux. Run this once:
 
 ```bash
-git -C ~/.falcon-agent config core.fileMode false && git -C ~/.falcon-agent checkout -- bin/flacon && git -C ~/.falcon-agent pull --ff-only
+git -C ~/.falcon-agent config core.fileMode false && git -C ~/.falcon-agent checkout -- bin/flacon && git -C ~/.falcon-agent pull --ff-only && chmod +x ~/.falcon-agent/bin/flacon
 ```
 
 ### `GEMINI_API_KEY environment variable is not set`
